@@ -1,0 +1,61 @@
+.terminal-container {
+  width: 100%;
+  height:  100%;
+  position: relative;
+  overflow: hidden;
+}
+
+.terminal-content {
+  width: 100%;
+  /* Menghitung sisa tinggi dari statusBar (35px) dan padding atas (8px) untuk mencegah teks kepotong */
+  height: calc(100% - 43px); 
+  margin-top: 8px;
+  box-sizing: border-box;
+}
+
+/* XTerm styles override hapus height dan width 100% !important yang merusak auto-scroll */
+.terminal-content .xterm {
+  height: 100%;
+  width: 100%;
+}
+
+.terminal-content .xterm-viewport {
+  /* overflow-y biarkan xterm.js yang mengatur */
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent-blue) var(--bg-card);
+}
+
+/* Custom scrollbar untuk terminal */
+.terminal-content .xterm-viewport::-webkit-scrollbar {
+  width: 8px;
+}
+
+.terminal-content .xterm-viewport::-webkit-scrollbar-track {
+  background: var(--bg-card);
+  border-radius: 4px;
+}
+
+.terminal-content .xterm-viewport::-webkit-scrollbar-thumb {
+  background: var(--accent-blue);
+  border-radius: 4px;
+  transition: all 0.3s ease;
+}
+
+.terminal-content .xterm-viewport::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-blue);
+  box-shadow: 0 0 10px var(--accent-blue);
+}
+
+/* Terminal cursor */
+.terminal-content .xterm-cursor-layer .xterm-cursor-block {
+  background-color: var(--accent-blue) ! important;
+}
+
+.terminal-content .xterm-cursor-layer .xterm-cursor-outline {
+  border-color: var(--accent-blue) ! important;
+}
+
+/* Selection color */
+.terminal-content .xterm-selection div {
+  background-color: var(--shadow-color) !important;
+}

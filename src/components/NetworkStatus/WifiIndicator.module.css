@@ -1,0 +1,39 @@
+.wifiContainer {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    background: rgba(0, 0, 0, 0.4);
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.wifiItem {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.9rem;
+    color: #e0e0e0;
+}
+
+.label {
+    font-weight: bold;
+    font-size: 0.8rem;
+    margin-right: 2px;
+}
+
+.quality {
+    font-size: 0.8rem;
+    width: 32px;
+    text-align: right;
+}
+
+.disconnected {
+    color: #cc3333;
+}
+
+.level4 { color: #44cc44; }
+.level3 { color: #aadd44; }
+.level2 { color: #ddcc33; }
+.level1 { color: #dd8833; }
+.level0 { color: #cc3333; }

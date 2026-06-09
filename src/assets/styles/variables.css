@@ -1,0 +1,51 @@
+:root {
+  /* --- DEFAULT (DARK MODE - Modern Slate) --- */
+  --bg-app: #0f172a;
+  --bg-panel: linear-gradient(145deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.98));
+  --bg-card: rgba(255, 255, 255, 0.05);
+  --bg-input: rgba(0, 0, 0, 0.25);
+  
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  
+  --border-color: rgba(255, 255, 255, 0.25);
+  --shadow-color: rgba(0, 0, 0, 0.5);
+  
+  --accent-blue: #3b82f6;
+  --success-green: #10b981;
+  --warning-yellow: #f59e0b;
+  --danger-red: #ef4444;
+  --logo-filter: brightness(0) invert(1);
+}
+
+/* --- LIGHT MODE (Clean & Soft) --- */
+[data-theme='light'] {
+  /* Background utama abu-abu ekstra muda */
+  --bg-app: #e2e8f0; /* Darker gray to pop the white panels out */ 
+  
+  /* Panel bersih */
+  --bg-panel: #ffffff; 
+  
+  /* Card dengan sedikit kontras (Slate 100) */
+  --bg-card: #f1f5f9;
+  
+  /* Input bersih */
+  --bg-input: #ffffff;
+  
+  /* Text gelap elegan (Slate 900) */
+  --text-primary: #0f172a; 
+  --text-secondary: #475569;
+  --text-muted: #94a3b8;
+  
+  /* Border sangat halus */
+  --border-color: #94a3b8; /* Make borders a bit deeper */
+  --shadow-color: rgba(0, 0, 0, 0.06);
+  
+  /* Aksen warna sedikit diredam agar nyaman di latar putih */
+  --accent-blue: #2563eb;
+  --success-green: #059669; 
+  --warning-yellow: #d97706;
+  --danger-red: #dc2626;
+  --logo-filter: none;
+}

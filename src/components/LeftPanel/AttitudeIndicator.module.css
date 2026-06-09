@@ -1,0 +1,197 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 10px 0;
+  gap: 10px;
+}
+
+.indicator {
+  position: relative;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid var(--accent-blue);
+  background-color: var(--dark-navy);
+  box-shadow: 0 0 20px rgba(77, 166, 255, 0.3);
+}
+
+.horizon {
+  position: absolute;
+  width: 300%;
+  height: 300%;
+  left: -100%;
+  top: -100%;
+  transition: transform 0.1s ease-out;
+}
+
+.sky {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 50%;
+  background: linear-gradient(180deg, #1a4d7a 0%, #2a5d8a 100%);
+}
+
+.ground {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 50%;
+  background: linear-gradient(180deg, #3d2817 0%, #2d1810 100%);
+  border-top: 2px solid white;
+}
+
+.pitchLadder {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: 0;
+  left: 0;
+}
+
+.pitchLadderLine {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%) translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 140px;
+}
+
+.pitchLadderLine span {
+  font-size: 10px;
+  color: white;
+  font-family: monospace;
+  text-shadow: 1px 1px 2px black;
+  width: 24px;
+  text-align: center;
+}
+
+.positivePitch {
+  height: 2px;
+  width: 40px;
+  background-color: white;
+  box-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+}
+
+.negativePitch {
+  height: 2px;
+  width: 40px;
+  background-image: repeating-linear-gradient(90deg, white, white 4px, transparent 4px, transparent 8px);
+  filter: drop-shadow(1px 1px 1px black);
+}
+
+.overlay {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.rollArc {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: 0;
+  left: 0;
+}
+
+.rollMarking {
+  position: absolute;
+  width: 10px;
+  height: 100%;
+  left: calc(50% - 5px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.rollTick {
+  width: 2px;
+  height: 8px;
+  background-color: white;
+  margin-bottom: 2px;
+}
+
+.rollTickZero {
+  width: 4px;
+  height: 12px;
+  background-color: var(--warning-yellow);
+  margin-bottom: 2px;
+}
+
+.rollText {
+  font-size: 9px;
+  color: white;
+  font-weight: bold;
+  text-shadow: 1px 1px 1px black;
+}
+
+.rollPointer {
+  position: absolute;
+  width: 20px;
+  height: 100%;
+  left: calc(50% - 10px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 0.1s ease-out;
+}
+
+.rollPointerTriangle {
+  width: 0;
+  height: 0;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-bottom: 12px solid var(--warning-yellow);
+  margin-top: 22px;
+  filter: drop-shadow(0px 2px 2px rgba(0,0,0,0.8));
+}
+
+.centerMark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.leftWing,
+.rightWing {
+  width: 30px;
+  height: 3px;
+  background-color: var(--warning-yellow);
+  box-shadow: 0 0 5px rgba(0, 0, 0, 0.8);
+}
+
+.centerDot {
+  width: 8px;
+  height: 8px;
+  background-color: var(--warning-yellow);
+  border-radius: 50%;
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.8);
+}
+
+.readout {
+  display: flex;
+  gap: 20px;
+  color: var(--text-primary);
+  font-family: monospace;
+  font-size: 13px;
+  font-weight: bold;
+  background: var(--bg-card);
+  padding: 4px 12px;
+  border-radius: 4px;
+  border: 1px solid var(--border-color);
+}

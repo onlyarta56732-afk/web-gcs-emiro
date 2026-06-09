@@ -1,0 +1,347 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { useRos } from '../../context/RosContext';
+import styles from './VideoFeed.module.css';
+
+// --- KONFIGURASI KAMERA ---
+const KNOWN_CAMERAS = [
+  { id: 0, port: 8080, label: 'Cam 1' },
+  { id: 1, port: 8081, label: 'Cam 2' }
+];
+
+const WIDTH = 1920;
+const HEIGHT = 1080;
+const QUALITY = 100;
+
+const STREAM_PATH = `/?action=stream&width=${WIDTH}&height=${HEIGHT}&quality=${QUALITY}`;
+
+const LAYOUT_MODES = {
+  SINGLE: 'single',
+  GRID:  'grid',
+  PIP: 'pip' 
+};
+
+const VideoFeed = () => {
+  const { isConnected, rosUrl, connectionIP } = useRos();
+  
+  // State
+  const [baseIP, setBaseIP] = useState('');
+  const [selectedStreamIndex, setSelectedStreamIndex] = useState(1);
+  const [layoutMode, setLayoutMode] = useState(LAYOUT_MODES.SINGLE);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [recordingDuration, setRecordingDuration] = useState(0);
+  const [cameraEnabled, setCameraEnabled] = useState(false); 
+  
+  // State untuk Source & CV
+  const [videoSource, setVideoSource] = useState('drone'); 
+  const [cvEnabled, setCvEnabled] = useState(false);       
+  const [cvModel, setCvModel] = useState('best');          
+
+  // Refs
+  const containerRef = useRef(null);
+  const timerRef = useRef(null);
+  const mountedRef = useRef(true);
+  
+  const imgRefs = useRef({}); 
+  const mediaRecorderRef = useRef(null);
+  const recordedChunksRef = useRef([]);
+  const recordCanvasRef = useRef(null);
+  const recordLoopRef = useRef(null);
+  const isRecordingRef = useRef(false);
+
+  // 1. Setup IP Logic
+  useEffect(() => {
+    if (!isConnected) {
+      setBaseIP('');
+      return;
+    }
+    if (connectionIP) { setBaseIP(connectionIP); return; }
+    if (rosUrl) {
+      const match = rosUrl.match(/ws:\/\/([^:]+):/) || rosUrl.match(/ws:\/\/([^\s/]+)/);
+      if (match && match[1]) setBaseIP(match[1]);
+    }
+  }, [isConnected, rosUrl, connectionIP]);
+
+  // 2. Auto Layout
+  useEffect(() => {
+    if (KNOWN_CAMERAS.length > 1) {
+      setLayoutMode(LAYOUT_MODES.PIP);
+    } else {
+      setLayoutMode(LAYOUT_MODES.SINGLE);
+    }
+  }, []);
+
+  // 3. Cleanup Component
+  useEffect(() => {
+    mountedRef.current = true;
+    const handleFs = () => {
+       const isFull = document.fullscreenElement || document.webkitFullscreenElement;
+       if (mountedRef.current) setIsFullscreen(!!isFull);
+    };
+    document.addEventListener('fullscreenchange', handleFs);
+    return () => {
+      mountedRef.current = false;
+      isRecordingRef.current = false;
+      if (timerRef.current) clearInterval(timerRef.current);
+      if (recordLoopRef.current) cancelAnimationFrame(recordLoopRef.current);
+      document.removeEventListener('fullscreenchange', handleFs);
+    };
+  }, []);
+
+  // --- RECORDING & SNAPSHOT ---
+  const handleSnapshot = () => {
+    const imgEl = imgRefs.current[selectedStreamIndex];
+    if (imgEl && imgEl.complete) {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = WIDTH;
+        canvas.height = HEIGHT;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(imgEl, 0, 0, WIDTH, HEIGHT);
+        
+        const url = canvas.toDataURL('image/jpeg', 1.0);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `snapshot_cam${selectedStreamIndex}_${Date.now()}.jpg`;
+        document.body.appendChild(a); 
+        a.click();
+        document.body.removeChild(a);
+      } catch (e) {
+        console.error("Snapshot failed:", e);
+        alert("Gagal mengambil snapshot. Kendala CORS Header atau stream belum siap.");
+      }
+    }
+  };
+
+  const startDrawLoopForRecording = () => {
+    const imgEl = imgRefs.current[selectedStreamIndex];
+    if (!recordCanvasRef.current) {
+      const canvas = document.createElement('canvas');
+      canvas.width = WIDTH;
+      canvas.height = HEIGHT;
+      recordCanvasRef.current = canvas;
+    }
+    const canvas = recordCanvasRef.current;
+    const ctx = canvas.getContext('2d');
+
+    const drawFrame = () => {
+      if (isRecordingRef.current && imgEl) {
+        try {
+          ctx.drawImage(imgEl, 0, 0, WIDTH, HEIGHT);
+        } catch(e) {} // Abaikan error cors/lintas frame saat draw
+        recordLoopRef.current = requestAnimationFrame(drawFrame);
+      }
+    };
+    isRecordingRef.current = true;
+    drawFrame();
+    return canvas;
+  };
+
+  const handleRecord = () => {
+    if (isRecording) {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+      }
+      setIsRecording(false);
+      isRecordingRef.current = false;
+      if (recordLoopRef.current) cancelAnimationFrame(recordLoopRef.current);
+      clearInterval(timerRef.current);
+    } else {
+      const imgEl = imgRefs.current[selectedStreamIndex];
+      if (!imgEl) return;
+
+      try {
+        const canvas = startDrawLoopForRecording();
+        const stream = canvas.captureStream(30);
+        const mimeType = 'video/webm'; 
+        
+        const recorder = new MediaRecorder(stream, {
+            mimeType: MediaRecorder.isTypeSupported(mimeType) ? mimeType : undefined,
+            videoBitsPerSecond: 2500000 
+        });
+
+        recordedChunksRef.current = []; 
+
+        recorder.ondataavailable = (event) => {
+          if (event.data && event.data.size > 0) {
+            recordedChunksRef.current.push(event.data);
+          }
+        };
+
+        recorder.onstop = () => {
+          const blob = new Blob(recordedChunksRef.current, { type: 'video/webm' });
+          if (blob.size < 1000) {
+              alert("Video terlalu pendek atau gagal direkam (Ukuran file terlalu kecil).");
+              return;
+          }
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `rec_cam${selectedStreamIndex}_${Date.now()}.webm`;
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => {
+            document.body.removeChild(a);
+            window.URL.revokeObjectURL(url);
+          }, 100);
+        };
+
+        recorder.start(1000); 
+        mediaRecorderRef.current = recorder;
+        setIsRecording(true);
+        setRecordingDuration(0);
+        timerRef.current = setInterval(() => setRecordingDuration(p => p + 1), 1000);
+
+      } catch (e) {
+        console.error("Recording failed:", e);
+        alert("Gagal memulai recording: " + e.message);
+        isRecordingRef.current = false;
+        if (recordLoopRef.current) cancelAnimationFrame(recordLoopRef.current);
+      }
+    }
+  };
+
+  const handleFullscreen = () => {
+    const el = containerRef.current;
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (el.requestFullscreen) el.requestFullscreen();
+  };
+
+  const handleRefresh = () => {
+    setCameraEnabled(false);
+    setTimeout(() => setCameraEnabled(true), 500);
+  };
+
+  const formatDuration = (s) => `${Math.floor(s/60).toString().padStart(2,'0')}:${(s%60).toString().padStart(2,'0')}`;
+  
+  const getStreamUrl = (camId, port) => {
+    if (!cameraEnabled) return '';
+    if (videoSource === 'local') {
+      if (camId !== selectedStreamIndex) return ''; 
+      return `http://localhost:5000/video_feed?cv=${cvEnabled ? '1' : '0'}&model=${cvModel}`;
+    } else {
+      if (!baseIP || !isConnected) return '';
+      return `http://${baseIP}:${port}${STREAM_PATH}`;
+    }
+  };
+
+  const renderStream = (camData, isPrimary) => {
+    const streamUrl = getStreamUrl(camData.id, camData.port);
+    
+    return (
+      <div key={camData.id} className={`${styles.cameraStream} ${isPrimary ? styles.primary : styles.secondary}`} onClick={() => !isPrimary && setSelectedStreamIndex(camData.id)}>
+        {streamUrl ? (
+            <img 
+              ref={el => imgRefs.current[camData.id] = el}
+              className={styles.videoElement}
+              crossOrigin="Anonymous"
+              src={`${streamUrl}&_t=${Date.now()}`}
+              alt={`Stream ${camData.label}`}
+              style={{ objectFit: 'contain', width: '100%', height: '100%' }}
+              onError={(e) => { e.target.style.display = 'none'; }}
+              onLoad={(e) => { e.target.style.display = 'block'; }}
+            />
+        ) : (
+           <div className={styles.videoElement} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#000' }}>
+               <span style={{ color: 'var(--text-secondary)' }}>Stream Offline</span>
+           </div>
+        )}
+        <div className={styles.streamLabel}>{camData.label}</div>
+        {isPrimary && isRecording && <div className={styles.recordingIndicator}><div className={styles.recDot}/>REC {formatDuration(recordingDuration)}</div>}
+      </div>
+    );
+  };
+
+  const showVideoArea = cameraEnabled && (videoSource === 'local' || (isConnected && baseIP));
+
+  return (
+    <div ref={containerRef} className={`${styles.videoContainer} ${isFullscreen ? styles.fullscreen : ''}`}>
+      <div className={styles.videoHeader}>
+        <span className={styles.videoTitle}>FPV FEED</span>
+        <div className={styles.streamStatus}>
+          <div className={styles.streamDot} style={{ background: (isConnected || videoSource === 'local') && cameraEnabled ? '#2ecc71' : '#e74c3c' }} />
+          <span>{videoSource === 'local' ? 'Local Mode' : (isConnected ? 'Live Mode' : 'Offline')}</span>
+        </div>
+      </div>
+
+      <div className={styles.videoWrapper}>
+        {showVideoArea ? (
+          <div className={`${styles.videoLayout} ${styles['layout'+layoutMode]}`}>
+            {layoutMode === LAYOUT_MODES.SINGLE && renderStream(KNOWN_CAMERAS[selectedStreamIndex] || KNOWN_CAMERAS[0], true)}
+            
+            {layoutMode === LAYOUT_MODES.PIP && (
+               <>
+                 {renderStream(KNOWN_CAMERAS[selectedStreamIndex] || KNOWN_CAMERAS[0], true)}
+                 {videoSource !== 'local' && (
+                   <div className={styles.pipSidebar}>
+                      {KNOWN_CAMERAS.map((cam, i) => i !== selectedStreamIndex && renderStream(cam, false))}
+                   </div>
+                 )}
+               </>
+            )}
+          </div>
+        ) : (
+          <div className={styles.videoPlaceholder}>
+            <div className={styles.noSignal}>
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={styles.noSignalIconSvg}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M12 18.75H4.5a2.25 2.25 0 01-2.25-2.25V9m12.841 9.091L16.5 19.5m-1.409-1.409c.407-.407.659-.97.659-1.591v-9a2.25 2.25 0 00-2.25-2.25h-9c-.621 0-1.184.252-1.591.659m12.182 12.182L2.909 5.909M1.5 4.5l21 21" />
+              </svg>
+              <div className={styles.noSignalIcon}>
+                {videoSource === 'local' 
+                  ? (cameraEnabled ? 'WAITING FOR WEBCAM...' : 'CAMERA DISABLED') 
+                  : (isConnected ? (cameraEnabled ? 'NO SIGNAL' : 'CAMERA DISABLED') : 'DISCONNECTED')}
+              </div>
+              <p>
+                {videoSource === 'local' 
+                  ? 'Ensure local Python server is running' 
+                  : (isConnected ? 'Waiting for video stream...' : 'Connect to drone first')}
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className={styles.videoControls}>
+        <div className={styles.controlGroup}>
+          <button className={`${styles.controlBtn} ${videoSource === 'drone' ? styles.active : ''}`} onClick={() => { setVideoSource('drone'); setCameraEnabled(false); }}>
+             Drone Cam
+          </button>
+          <button className={`${styles.controlBtn} ${videoSource === 'local' ? styles.active : ''}`} onClick={() => { setVideoSource('local'); setCameraEnabled(false); }}>
+             Local CV
+          </button>
+        </div>
+
+        <div className={styles.controlCenter}>
+          <button className={`${styles.mainToggleBtn} ${cameraEnabled ? styles.on : styles.off}`} onClick={() => setCameraEnabled(!cameraEnabled)}>
+            {cameraEnabled ? 'TURN OFF' : 'TURN ON'}
+          </button>
+        </div>
+
+        <div className={styles.controlGroup}>
+           {videoSource === 'local' && (
+             <div className={styles.cvControls}>
+                <label className={styles.cvToggle}>
+                  <input type="checkbox" checked={cvEnabled} onChange={(e) => setCvEnabled(e.target.checked)} />
+                  <span className={styles.cvToggleSlider}></span>
+                  <span className={styles.cvToggleLabel}>AI</span>
+                </label>
+                <select className={styles.modelSelect} value={cvModel} onChange={(e) => setCvModel(e.target.value)} disabled={!cvEnabled}>
+                   <option value="best">Best</option>
+                   <option value="yolov8n">YOLOv8n</option>
+                   <option value="yolov8s">YOLOv8s</option>
+                </select>
+             </div>
+           )}
+          <button className={styles.controlBtn} onClick={handleSnapshot} title="Take Snapshot" disabled={!cameraEnabled}>SNAPSHOT</button>
+          <button className={`${styles.controlBtn} ${isRecording ? styles.recording : ''}`} onClick={handleRecord} title="Record Video" disabled={!cameraEnabled}>
+             {isRecording ? 'STOP REC' : 'RECORD'}
+          </button>
+          <button className={styles.controlBtn} onClick={handleRefresh} title="Refresh Stream" disabled={!cameraEnabled}>REFRESH</button>
+          <button className={styles.controlBtn} onClick={handleFullscreen} title="Fullscreen">FULLSCREEN</button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default VideoFeed;
